@@ -1,4 +1,4 @@
-"""Render every profile card (hero, activity, projects) in the noir theme from live GitHub data.
+"""Render every profile card (hero, activity, projects) in noir dark + daylight variants from live GitHub data.
 Stdlib only. Run daily by .github/workflows/stats.yml.
 
 Usage: GITHUB_TOKEN=... python scripts/stats.py <login>
@@ -32,8 +32,15 @@ PROJECTS = [
      "Three.js · CT meshes"),
 ]
 
-T = dict(bg="#07080a", fg="#ece9e1", mute="#8c8a84", faint="#54534f", line="#1d1f24",
-         cell="#101216", steel="#1a1e25", accent="#f5c518")  # noir: night steel + signal yellow
+THEMES = {  # noir by night, steel and gold by day; T is the active one while rendering
+    "dark": dict(bg="#07080a", fg="#ece9e1", mute="#8c8a84", faint="#54534f", line="#1d1f24", cell="#101216",
+                 steel="#1a1e25", accent="#f5c518", ink="#f5c518", sky0="#0d1016", sky1="#050506",
+                 tl="#0c0e12", tr="#151920", troof="#222731", glass="#0a0b0e", mast="#2a2f38", stars=.12, beam=.32),
+    "light": dict(bg="#f5f3ed", fg="#15171b", mute="#5f5d57", faint="#9b988f", line="#dcd8ce", cell="#e6e2d8",
+                  steel="#b4bac4", accent="#d9a400", ink="#8a6600", sky0="#f8f6f0", sky1="#ebe7dc",
+                  tl="#7d8490", tr="#9aa1ac", troof="#c3c8d0", glass="#4b515c", mast="#7d8490", stars=0, beam=.22),
+}
+T = THEMES["dark"]
 SANS = "Inter,-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif"
 MONO = "'SF Mono','JetBrains Mono',Consolas,Menlo,monospace"
 STYLE = ("<style>.f{opacity:0;animation:f .9s cubic-bezier(.2,.7,.2,1) forwards}"
@@ -43,11 +50,12 @@ STYLE = ("<style>.f{opacity:0;animation:f .9s cubic-bezier(.2,.7,.2,1) forwards}
          ".r{opacity:0;animation:r .8s cubic-bezier(.2,.7,.2,1) forwards}@keyframes r{from{opacity:0;transform:translateY(-14px)}to{opacity:1;transform:none}}"
          ".beam{transform-box:view-box;animation:beam 9s ease-in-out infinite alternate}@keyframes beam{from{transform:rotate(-7deg)}to{transform:rotate(9deg)}}"
          "@media (prefers-reduced-motion:reduce){.f,.p,.r,.k,.beam{animation:none;opacity:1}}</style>")
-DEFS = ('<defs><filter id="grain"><feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2" stitchTiles="stitch"/>'
-        '<feColorMatrix values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 .05 0"/></filter>'
-        '<linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0d1016"/><stop offset="1" stop-color="#050506"/></linearGradient>'
-        '<linearGradient id="beamg" x1="1" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#f5c518" stop-opacity=".32"/><stop offset="1" stop-color="#f5c518" stop-opacity="0"/></linearGradient>'
-        '<radialGradient id="halo"><stop offset="0" stop-color="#f5c518" stop-opacity=".16"/><stop offset="1" stop-color="#f5c518" stop-opacity="0"/></radialGradient></defs>')
+def defs():
+    return ('<defs><filter id="grain"><feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2" stitchTiles="stitch"/>'
+            '<feColorMatrix values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 .05 0"/></filter>'
+            f'<linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="{T["sky0"]}"/><stop offset="1" stop-color="{T["sky1"]}"/></linearGradient>'
+            f'<linearGradient id="beamg" x1="1" y1="1" x2="0" y2="0"><stop offset="0" stop-color="{T["accent"]}" stop-opacity="{T["beam"]}"/><stop offset="1" stop-color="{T["accent"]}" stop-opacity="0"/></linearGradient>'
+            f'<radialGradient id="halo"><stop offset="0" stop-color="{T["accent"]}" stop-opacity=".16"/><stop offset="1" stop-color="{T["accent"]}" stop-opacity="0"/></radialGradient></defs>')
 
 
 def gql(query, variables):
@@ -117,7 +125,7 @@ def collect(login):
 
 
 def frame(w, h, body, rx=14):
-    return (f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" viewBox="0 0 {w} {h}" font-family="{SANS}">{STYLE}{DEFS}'
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" viewBox="0 0 {w} {h}" font-family="{SANS}">{STYLE}{defs()}'
             f'<clipPath id="clip"><rect width="{w}" height="{h}" rx="{rx}"/></clipPath><g clip-path="url(#clip)">'
             f'<rect width="{w}" height="{h}" fill="url(#sky)"/>{body}<rect width="{w}" height="{h}" filter="url(#grain)"/></g>'
             f'<rect x=".5" y=".5" width="{w-1}" height="{h-1}" rx="{rx}" fill="none" stroke="{T["line"]}"/></svg>')
@@ -175,11 +183,11 @@ def tower(x, y, floors, seed, c=11):
     H = floors * fh
     rnd = (seed * 2654435761) & 0xffffffff
     out = [f'<ellipse cx="{x + a*c:.0f}" cy="{y + a*c/2 + 4:.0f}" rx="{a*c*1.6:.0f}" ry="{a*c*.5:.0f}" fill="url(#halo)"/>',
-           quad(P, (0, 0), (0, a), (0, a, H), (0, 0, H), "#0c0e12"),
-           quad(P, (0, a), (a, a), (a, a, H), (0, a, H), "#151920"),
-           quad(P, (0, 0, H), (a, 0, H), (a, a, H), (0, a, H), "#222731"),
+           quad(P, (0, 0), (0, a), (0, a, H), (0, 0, H), T["tl"]),
+           quad(P, (0, a), (a, a), (a, a, H), (0, a, H), T["tr"]),
+           quad(P, (0, 0, H), (a, 0, H), (a, a, H), (0, a, H), T["troof"]),
            # antenna + beacon
-           f'<line x1="{x + a*c:.0f}" y1="{y - H:.0f}" x2="{x + a*c:.0f}" y2="{y - H - 22:.0f}" stroke="#2a2f38" stroke-width="1.5"/>',
+           f'<line x1="{x + a*c:.0f}" y1="{y - H:.0f}" x2="{x + a*c:.0f}" y2="{y - H - 22:.0f}" stroke="{T["mast"]}" stroke-width="1.5"/>',
            f'<circle class="p" cx="{x + a*c:.0f}" cy="{y - H - 23:.0f}" r="2" fill="#ff4d4d"/>']
     for fl in range(floors):
         z1, z2 = fl * fh + 2.5, (fl + 1) * fh - 1.5
@@ -188,7 +196,7 @@ def tower(x, y, floors, seed, c=11):
             for face in (0, 1):
                 rnd = (rnd * 1103515245 + 12345) & 0x7fffffff
                 lit = rnd % 100 < 38
-                fill = T["accent"] if lit else "#0a0b0e"
+                fill = T["accent"] if lit else T["glass"]
                 op = f' fill-opacity="{.55 + (rnd % 45) / 100:.2f}"' if lit else ""
                 cls = ' class="k"' if lit and rnd % 11 == 0 else ""
                 pts = ((0, s1, z1), (0, s2, z1), (0, s2, z2), (0, s1, z2)) if face == 0 else ((s1, a, z1), (s2, a, z1), (s2, a, z2), (s1, a, z2))
@@ -199,23 +207,23 @@ def tower(x, y, floors, seed, c=11):
 def hero(s):
     W, H = 880, 420
     bx, by = 690, 204  # searchlight origin: on the city floor, behind the towers
-    stars = "".join(f'<circle cx="{(i * 173) % W}" cy="{(i * 97) % 150 + 6}" r="{.6 + (i % 3) * .3:.1f}" fill="#fff" fill-opacity="{.12 + (i % 4) * .06:.2f}"/>' for i in range(34))
+    stars = "".join(f'<circle cx="{(i * 173) % W}" cy="{(i * 97) % 150 + 6}" r="{.6 + (i % 3) * .3:.1f}" fill="#fff" fill-opacity="{T['stars'] + (i % 4) * .06:.2f}"/>' for i in range(34)) if T["stars"] else ""
     b = [stars, f'<g class="beam" style="transform-origin:{bx}px {by}px"><polygon points="{bx-4},{by} {bx+4},{by} 470,-60 330,-60" fill="url(#beamg)"/>'
          f'<ellipse cx="400" cy="-30" rx="120" ry="40" fill="url(#halo)"/></g>',
          skyline(s["weeks"][-53:], ox=W - 40 - 60 * 6.6, oy=300, c=6.6, maxh=70),
          f'<g class="f"><rect x="40" y="36" width="352" height="26" rx="4" fill="{T["accent"]}" fill-opacity=".08" stroke="{T["accent"]}" stroke-opacity=".4"/>'
          f'<circle class="p" cx="56" cy="49" r="3.5" fill="{T["accent"]}"/>',
-         label(68, 53, "SIGNAL ON · OPEN TO INTERNSHIPS & SDE ROLES", fill=T["accent"]), "</g>",
+         label(68, 53, "SIGNAL ON · OPEN TO INTERNSHIPS & SDE ROLES", fill=T["ink"]), "</g>",
          f'<g class="f" style="animation-delay:.1s"><text x="38" y="130" font-size="52" font-weight="900" fill="{T["fg"]}" letter-spacing="1">GANPATI</text>'
          f'<text x="38" y="182" font-size="52" font-weight="900" fill="{T["fg"]}" letter-spacing="1">KUMAR</text>'
          f'<rect x="40" y="198" width="44" height="3" fill="{T["accent"]}"/>'
-         + label(96, 203, "BACKEND SYSTEMS ENGINEER", fill=T["accent"], size=11.5) + "</g>",
+         + label(96, 203, "BACKEND SYSTEMS ENGINEER", fill=T["ink"], size=11.5) + "</g>",
          f'<g class="f" style="animation-delay:.25s" font-size="15" fill="{T["mute"]}">'
          f'<text x="40" y="240">PostgreSQL-first backends.</text>'
          f'<text x="40" y="262">Every state change explicit. Every transition</text>'
          f'<text x="40" y="284">on the record.</text></g>',
-         label(W - 40, 54, f"{s['year']:,} CONTRIBUTIONS · 12 MONTHS", "end", T["fg"]),
-         label(W - 40, 73, "EXPLORE THE CITY IN 3D ↗", "end", T["accent"]),
+         label(W - 40, 288, f"{s['year']:,} CONTRIBUTIONS · 12 MONTHS", "end", T["fg"]),
+         label(W - 40, 307, "EXPLORE THE CITY IN 3D ↗", "end", T["ink"]),
          f'<line x1="40" x2="{W-40}" y1="330" y2="330" stroke="{T["line"]}"/>']
     cols = [("STACK", "PostgreSQL · FastAPI · Node.js"), ("NOW", "Building Groww-It"),
             ("NEXT", "GATE CSE 2028"), ("CERTIFIED", "RHCSA · AWS Cloud")]
@@ -269,7 +277,7 @@ def card(p, i):
     W, H = 430, 250
     floors = max(4, min(15, round(2.2 * math.log2(1 + p["commits"]))))
     tag = f"CASE {i:02d}" + (f" · {p['updated'].upper()}" if p["updated"] else "")
-    b = [label(26, 38, tag, fill=T["accent"]),
+    b = [label(26, 38, tag, fill=T["ink"]),
          f'<text x="26" y="78" font-size="24" font-weight="900" fill="{T["fg"]}" letter-spacing=".6">{escape(p["title"].upper())}</text>',
          label(26, 100, p["label"])]
     for j, ln in enumerate(textwrap.wrap(p["desc"], 40)[:3]):
@@ -292,11 +300,13 @@ def write_all(s, out="assets"):
     with open(os.path.join(docs, "contrib.json"), "w", encoding="utf-8") as fh:
         json.dump({"total": s["total"], "year": s["year"], "cur": s["cur"], "longest": s["longest"],
                    "weeks": s["weeks"][-53:]}, fh, separators=(",", ":"))
-    files = {"hero": hero(s), "activity": activity(s)}
-    files.update({f"p-{p['slug'].lower()}": card(p, i + 1) for i, p in enumerate(s["projects"])})
-    for f, svg in files.items():
-        with open(f"{out}/{f}.svg", "w", encoding="utf-8") as fh:
-            fh.write(svg)
+    global T
+    for name, T in THEMES.items():
+        files = {"hero": hero(s), "activity": activity(s)}
+        files.update({f"p-{p['slug'].lower()}": card(p, i + 1) for i, p in enumerate(s["projects"])})
+        for f, svg in files.items():
+            with open(f"{out}/{f}-{name}.svg", "w", encoding="utf-8") as fh:
+                fh.write(svg)
 
 
 if __name__ == "__main__":
@@ -318,7 +328,7 @@ if __name__ == "__main__":
         d = os.path.join(d, "assets")
         for f in os.listdir(d):
             xml.dom.minidom.parse(os.path.join(d, f))  # every card is well-formed XML
-        assert len(os.listdir(d)) == 2 + len(PROJECTS)
+        assert len(os.listdir(d)) == len(THEMES) * (2 + len(PROJECTS))
         print("ok")
         sys.exit()
     s = collect(sys.argv[1])

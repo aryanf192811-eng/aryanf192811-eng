@@ -1,4 +1,4 @@
-<a href="https://ganpati-3d.vercel.app"><img width="100%" src="./assets/hero.svg" alt="Ganpati Kumar, Backend Systems Engineer. Designs PostgreSQL-first backends. Open to internships and SDE roles. Night city of the last 12 months of contributions, rendered in 3D." /></a>
+<a href="https://ganpati-3d.vercel.app"><picture><source media="(prefers-color-scheme: dark)" srcset="./assets/hero-dark.svg" /><source media="(prefers-color-scheme: light)" srcset="./assets/hero-light.svg" /><img width="100%" src="./assets/hero-dark.svg" alt="Ganpati Kumar, Backend Systems Engineer. Designs PostgreSQL-first backends. Open to internships and SDE roles. Night city of the last 12 months of contributions, rendered in 3D." /></picture></a>
 
 <p align="center">
   <a href="https://ganpatikumar.me">Portfolio</a> &nbsp;·&nbsp;
@@ -14,23 +14,23 @@ I build backends the way you'd build a ledger: schema first, every state change 
 
 <br/>
 
-<img width="100%" src="./assets/activity.svg" alt="Contribution heatmap for the last 12 months, current and longest streak, and top languages" />
+<picture><source media="(prefers-color-scheme: dark)" srcset="./assets/activity-dark.svg" /><source media="(prefers-color-scheme: light)" srcset="./assets/activity-light.svg" /><img width="100%" src="./assets/activity-dark.svg" alt="Contribution heatmap for the last 12 months, current and longest streak, and top languages" /></picture>
 
 <br/>
 
 ### Case files
 
 <p align="center">
-  <a href="https://github.com/aryanf192811-eng/Aaraksha"><img width="49%" src="./assets/p-aaraksha.svg" alt="Aaraksha: AI travel planning and safety platform for Northeast India, SIH 2026" /></a>
-  <a href="https://github.com/aryanf192811-eng/LEVO"><img width="49%" src="./assets/p-levo.svg" alt="LEVO: fleet and logistics platform with an atomic dispatch engine" /></a>
+  <a href="https://github.com/aryanf192811-eng/Aaraksha"><picture><source media="(prefers-color-scheme: dark)" srcset="./assets/p-aaraksha-dark.svg" /><source media="(prefers-color-scheme: light)" srcset="./assets/p-aaraksha-light.svg" /><img width="49%" src="./assets/p-aaraksha-dark.svg" alt="Aaraksha: AI travel planning and safety platform for Northeast India, SIH 2026" /></picture></a>
+  <a href="https://github.com/aryanf192811-eng/LEVO"><picture><source media="(prefers-color-scheme: dark)" srcset="./assets/p-levo-dark.svg" /><source media="(prefers-color-scheme: light)" srcset="./assets/p-levo-light.svg" /><img width="49%" src="./assets/p-levo-dark.svg" alt="LEVO: fleet and logistics platform with an atomic dispatch engine" /></picture></a>
 </p>
 <p align="center">
-  <a href="https://github.com/aryanf192811-eng/pay360"><img width="49%" src="./assets/p-pay360.svg" alt="PeoplePay360: explainable HR and payroll engine, Odoo Hackathon 2026 top 50 of 857" /></a>
-  <a href="https://github.com/aryanf192811-eng/codeverter"><img width="49%" src="./assets/p-codeverter.svg" alt="CodeVerter: local-LLM code converter across 26 languages" /></a>
+  <a href="https://github.com/aryanf192811-eng/pay360"><picture><source media="(prefers-color-scheme: dark)" srcset="./assets/p-pay360-dark.svg" /><source media="(prefers-color-scheme: light)" srcset="./assets/p-pay360-light.svg" /><img width="49%" src="./assets/p-pay360-dark.svg" alt="PeoplePay360: explainable HR and payroll engine, Odoo Hackathon 2026 top 50 of 857" /></picture></a>
+  <a href="https://github.com/aryanf192811-eng/codeverter"><picture><source media="(prefers-color-scheme: dark)" srcset="./assets/p-codeverter-dark.svg" /><source media="(prefers-color-scheme: light)" srcset="./assets/p-codeverter-light.svg" /><img width="49%" src="./assets/p-codeverter-dark.svg" alt="CodeVerter: local-LLM code converter across 26 languages" /></picture></a>
 </p>
 <p align="center">
-  <a href="https://groww-it.com"><img width="49%" src="./assets/p-groww-it.svg" alt="Groww-It: web studio site on Astro and Cloudflare Workers" /></a>
-  <a href="https://clavical.vercel.app"><img width="49%" src="./assets/p-clavical.svg" alt="Clavicle Atlas: interactive 3D anatomy from CT scans" /></a>
+  <a href="https://groww-it.com"><picture><source media="(prefers-color-scheme: dark)" srcset="./assets/p-groww-it-dark.svg" /><source media="(prefers-color-scheme: light)" srcset="./assets/p-groww-it-light.svg" /><img width="49%" src="./assets/p-groww-it-dark.svg" alt="Groww-It: web studio site on Astro and Cloudflare Workers" /></picture></a>
+  <a href="https://clavical.vercel.app"><picture><source media="(prefers-color-scheme: dark)" srcset="./assets/p-clavical-dark.svg" /><source media="(prefers-color-scheme: light)" srcset="./assets/p-clavical-light.svg" /><img width="49%" src="./assets/p-clavical-dark.svg" alt="Clavicle Atlas: interactive 3D anatomy from CT scans" /></picture></a>
 </p>
 
 <p align="center"><sub><a href="https://github.com/aryanf192811-eng?tab=repositories">All repositories</a> &nbsp;·&nbsp; case studies at <a href="https://ganpatikumar.me">ganpatikumar.me</a></sub></p>
