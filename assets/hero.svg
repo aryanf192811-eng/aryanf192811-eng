@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="260" viewBox="0 0 900 260" font-family="Segoe UI,Ubuntu,Helvetica,Arial,sans-serif">
+  <defs>
+    <linearGradient id="name" x1="0" x2="1">
+      <stop offset="0" stop-color="#a855f7"/><stop offset=".5" stop-color="#3b82f6"/><stop offset="1" stop-color="#14b8a6"/>
+      <animateTransform attributeName="gradientTransform" type="translate" values="-.3 0;.3 0;-.3 0" dur="8s" repeatCount="indefinite"/>
+    </linearGradient>
+    <radialGradient id="o1"><stop offset="0" stop-color="#7c3aed" stop-opacity=".45"/><stop offset="1" stop-color="#7c3aed" stop-opacity="0"/></radialGradient>
+    <radialGradient id="o2"><stop offset="0" stop-color="#14b8a6" stop-opacity=".35"/><stop offset="1" stop-color="#14b8a6" stop-opacity="0"/></radialGradient>
+    <pattern id="grid" width="28" height="28" patternUnits="userSpaceOnUse"><path d="M28 0H0V28" fill="none" stroke="#ffffff" stroke-opacity=".04"/></pattern>
+    <clipPath id="r"><rect width="900" height="260" rx="18"/></clipPath>
+  </defs>
+  <style>
+    .in{opacity:0;animation:in .9s cubic-bezier(.2,.7,.2,1) forwards}
+    @keyframes in{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+    .pulse{animation:pulse 2s ease-in-out infinite;transform-box:fill-box;transform-origin:center}
+    @keyframes pulse{0%,100%{opacity:.35;transform:scale(1)}50%{opacity:0;transform:scale(2.4)}}
+    .cursor{animation:blink 1s steps(1) infinite}@keyframes blink{50%{opacity:0}}
+    @media (prefers-reduced-motion:reduce){.in,.pulse,.cursor{animation:none;opacity:1}}
+  </style>
+  <g clip-path="url(#r)">
+    <rect width="900" height="260" fill="#0a0e17"/>
+    <rect width="900" height="260" fill="url(#grid)"/>
+    <circle cx="90" cy="30" r="220" fill="url(#o1)"><animate attributeName="cx" values="90;180;90" dur="14s" repeatCount="indefinite"/></circle>
+    <circle cx="820" cy="240" r="240" fill="url(#o2)"><animate attributeName="cy" values="240;180;240" dur="12s" repeatCount="indefinite"/></circle>
+
+    <!-- status pill -->
+    <g class="in" style="animation-delay:.1s">
+      <rect x="56" y="40" width="226" height="30" rx="15" fill="#10b981" fill-opacity=".1" stroke="#10b981" stroke-opacity=".45"/>
+      <circle class="pulse" cx="76" cy="55" r="5" fill="#10b981"/>
+      <circle cx="76" cy="55" r="5" fill="#10b981"/>
+      <text x="90" y="60" font-size="13" fill="#6ee7b7" font-weight="600">Open to internships &amp; SDE roles</text>
+    </g>
+
+    <text class="in" style="animation-delay:.25s" x="54" y="132" font-size="58" font-weight="800" fill="url(#name)" letter-spacing="-1.5">Ganpati Kumar</text>
+    <text class="in" style="animation-delay:.45s" x="56" y="168" font-size="20" fill="#c9d1d9">Backend Systems Engineer <tspan class="cursor" fill="#58a6ff">▍</tspan></text>
+
+    <g class="in" style="animation-delay:.65s" font-size="12" font-family="Consolas,Menlo,monospace" fill="#8b949e">
+      <rect x="56" y="192" width="104" height="26" rx="6" fill="#161b22" stroke="#30363d"/><text x="108" y="209" text-anchor="middle">PostgreSQL</text>
+      <rect x="168" y="192" width="86" height="26" rx="6" fill="#161b22" stroke="#30363d"/><text x="211" y="209" text-anchor="middle">FastAPI</text>
+      <rect x="262" y="192" width="84" height="26" rx="6" fill="#161b22" stroke="#30363d"/><text x="304" y="209" text-anchor="middle">Node.js</text>
+      <rect x="354" y="192" width="128" height="26" rx="6" fill="#161b22" stroke="#30363d"/><text x="418" y="209" text-anchor="middle">System Design</text>
+    </g>
+
+    <!-- schema glyph: tables + relations -->
+    <g class="in" style="animation-delay:.5s" stroke="#3b82f6" stroke-opacity=".6" fill="none">
+      <g fill="#111827" stroke="#30363d">
+        <rect x="640" y="48" width="120" height="70" rx="8"/><rect x="740" y="150" width="120" height="70" rx="8"/><rect x="590" y="160" width="110" height="60" rx="8"/>
+      </g>
+      <g stroke="#30363d"><line x1="640" y1="70" x2="760" y2="70"/><line x1="740" y1="172" x2="860" y2="172"/><line x1="590" y1="180" x2="700" y2="180"/></g>
+      <path d="M760 100 C800 100 800 150 800 150" stroke-dasharray="4 4"><animate attributeName="stroke-dashoffset" values="16;0" dur="1s" repeatCount="indefinite"/></path>
+      <path d="M680 118 C680 140 650 140 650 160" stroke-dasharray="4 4"><animate attributeName="stroke-dashoffset" values="16;0" dur="1.3s" repeatCount="indefinite"/></path>
+      <g fill="#8b949e" stroke="none" font-size="11" font-family="Consolas,Menlo,monospace">
+        <text x="652" y="64">users</text><text x="652" y="90" fill="#6e7681">id · email</text><text x="652" y="106" fill="#6e7681">role_id →</text>
+        <text x="752" y="166">events</text><text x="752" y="192" fill="#6e7681">id · state</text><text x="752" y="208" fill="#6e7681">user_id →</text>
+        <text x="602" y="175">roles</text><text x="602" y="200" fill="#6e7681">id · name</text>
+      </g>
+    </g>
+  </g>
+</svg>
