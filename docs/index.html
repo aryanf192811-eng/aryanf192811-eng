@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ganpati Kumar · A year of commits in 3D</title>
+<meta name="description" content="Ganpati Kumar's last 12 months of GitHub contributions as an interactive 3D skyline.">
+<style>
+  :root { --bg:#0b0b0c; --fg:#f2f2f3; --mute:#8b8d94; --line:#232428; --accent:#8b9cff; }
+  * { box-sizing:border-box; margin:0; }
+  html, body { height:100%; background:var(--bg); color:var(--fg); font:15px/1.5 Inter,-apple-system,"Segoe UI",Helvetica,Arial,sans-serif; overflow:hidden; }
+  canvas { display:block; outline:none; }
+  .mono { font-family:"SF Mono","JetBrains Mono",Consolas,Menlo,monospace; font-size:11px; letter-spacing:.12em; text-transform:uppercase; color:var(--mute); }
+  header { position:fixed; top:32px; left:40px; pointer-events:none; }
+  header h1 { font-size:40px; letter-spacing:-.03em; line-height:1.1; margin:10px 0 4px; }
+  header em { font-family:"Iowan Old Style","Palatino Linotype",Georgia,serif; color:var(--accent); font-size:20px; }
+  .stats { position:fixed; left:40px; bottom:36px; display:flex; gap:40px; }
+  .stats b { display:block; font-size:24px; font-weight:600; letter-spacing:-.02em; }
+  nav { position:fixed; top:36px; right:40px; display:flex; gap:20px; }
+  nav a { color:var(--mute); text-decoration:none; } nav a:hover, nav a:focus-visible { color:var(--fg); }
+  .hint { position:fixed; right:40px; bottom:36px; text-align:right; }
+  #tip { position:fixed; pointer-events:none; padding:8px 12px; border:1px solid var(--line); border-radius:8px; background:#111214ee; opacity:0; transition:opacity .12s; white-space:nowrap; }
+  #tip b { display:block; font-size:15px; }
+  @media (max-width:640px) { header h1 { font-size:28px; } .stats { gap:20px; } .hint { display:none; } nav { top:auto; bottom:110px; left:40px; right:auto; } }
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+</head>
+<body>
+<header>
+  <div class="mono">Contributions · last 12 months</div>
+  <h1>Ganpati Kumar</h1>
+  <em>Backend Systems Engineer</em>
+</header>
+<nav class="mono">
+  <a href="https://github.com/aryanf192811-eng">GitHub ↗</a>
+  <a href="https://ganpatikumar.me">Portfolio ↗</a>
+</nav>
+<div class="stats">
+  <div><b id="s-year">–</b><span class="mono">this year</span></div>
+  <div><b id="s-total">–</b><span class="mono">all time</span></div>
+  <div><b id="s-cur">–</b><span class="mono">current streak</span></div>
+  <div><b id="s-long">–</b><span class="mono">longest streak</span></div>
+</div>
+<div class="hint mono">Drag to orbit · scroll to zoom · hover a day</div>
+<div id="tip" role="status" aria-live="polite"></div>
+
+<script type="module">
+import * as THREE from "three";
+import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+
+// Live data from the profile repo (refreshed daily by its workflow); local copy as fallback.
+const RAW = "https://raw.githubusercontent.com/aryanf192811-eng/aryanf192811-eng/main/docs/contrib.json";
+const data = await fetch(RAW, { cache: "no-store" }).then(r => r.ok ? r.json() : Promise.reject())
+  .catch(() => fetch("contrib.json").then(r => r.json()));
+const fmt = n => n.toLocaleString("en-US");
+document.getElementById("s-year").textContent = fmt(data.year);
+document.getElementById("s-total").textContent = fmt(data.total);
+document.getElementById("s-cur").textContent = data.cur + "d";
+document.getElementById("s-long").textContent = data.longest + "d";
+
+// Flatten weeks into cells: x = week, z = weekday.
+const cells = [];
+data.weeks.forEach((w, wi) => {
+  const dow0 = new Date(w[0][0] + "T00:00:00Z").getUTCDay();
+  w.forEach(([day, n], di) => cells.push({ x: wi, z: dow0 + di, day, n }));
+});
+const peak = Math.max(1, ...cells.map(c => c.n));
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x0b0b0c);
+scene.fog = new THREE.Fog(0x0b0b0c, 70, 140);
+const camera = new THREE.PerspectiveCamera(40, innerWidth / innerHeight, 0.1, 400);
+camera.position.set(30, 38, 52);
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+document.body.prepend(renderer.domElement);
+
+scene.add(new THREE.HemisphereLight(0xc9d0ff, 0x0b0b0c, 1.1));
+const sun = new THREE.DirectionalLight(0xffffff, 1.6);
+sun.position.set(-20, 40, 30);
+scene.add(sun);
+
+// One instanced mesh for every day: bar height and color follow a log scale.
+const geo = new THREE.BoxGeometry(0.82, 1, 0.82).translate(0, 0.5, 0);
+const mat = new THREE.MeshStandardMaterial({ roughness: 0.45, metalness: 0.1 });
+const bars = new THREE.InstancedMesh(geo, mat, cells.length);
+const low = new THREE.Color(0x1d1f3a), high = new THREE.Color(0x8b9cff), empty = new THREE.Color(0x17181b);
+const m = new THREE.Matrix4(), col = new THREE.Color();
+const heights = cells.map(c => c.n ? 0.4 + 9 * Math.log1p(c.n) / Math.log1p(peak) : 0.12);
+const ox = -data.weeks.length / 2, oz = -3.5;
+cells.forEach((c, i) => {
+  m.makeScale(1, heights[i], 1).setPosition(ox + c.x, 0, oz + c.z);
+  bars.setMatrixAt(i, m);
+  bars.setColorAt(i, c.n ? col.copy(low).lerp(high, Math.log1p(c.n) / Math.log1p(peak)) : empty);
+});
+scene.add(bars);
+
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+controls.minDistance = 20;
+controls.maxDistance = 110;
+controls.maxPolarAngle = Math.PI * 0.47;
+controls.autoRotate = !matchMedia("(prefers-reduced-motion: reduce)").matches;
+controls.autoRotateSpeed = 0.6;
+renderer.domElement.addEventListener("pointerdown", () => (controls.autoRotate = false));
+
+// Hover: raycast the instanced mesh and highlight the day under the pointer.
+const ray = new THREE.Raycaster(), ptr = new THREE.Vector2(), tip = document.getElementById("tip");
+let hot = -1;
+function paint(i, on) {
+  if (i < 0) return;
+  const c = cells[i];
+  bars.setColorAt(i, on ? col.set(0xffffff) : c.n ? col.copy(low).lerp(high, Math.log1p(c.n) / Math.log1p(peak)) : empty);
+  bars.instanceColor.needsUpdate = true;
+}
+addEventListener("pointermove", e => {
+  ptr.set(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
+  ray.setFromCamera(ptr, camera);
+  const hit = ray.intersectObject(bars)[0];
+  const i = hit ? hit.instanceId : -1;
+  if (i !== hot) { paint(hot, false); paint(i, true); hot = i; }
+  if (i < 0) { tip.style.opacity = 0; return; }
+  const c = cells[i];
+  const when = new Date(c.day + "T00:00:00Z").toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+  tip.innerHTML = `<b>${c.n} contribution${c.n === 1 ? "" : "s"}</b><span class="mono">${when}</span>`;
+  tip.style.left = Math.min(e.clientX + 16, innerWidth - 220) + "px";
+  tip.style.top = e.clientY + 16 + "px";
+  tip.style.opacity = 1;
+});
+
+addEventListener("resize", () => {
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+renderer.setAnimationLoop(() => { controls.update(); renderer.render(scene, camera); });
+</script>
+</body>
+</html>

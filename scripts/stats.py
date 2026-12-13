@@ -4,7 +4,7 @@ Stdlib only. Run daily by .github/workflows/stats.yml.
 Usage: GITHUB_TOKEN=... python scripts/stats.py <login>
        python scripts/stats.py --test
 """
-import json, os, sys, textwrap, urllib.request
+import json, math, os, sys, textwrap, urllib.request
 from datetime import date, datetime
 from xml.sax.saxutils import escape
 
@@ -42,7 +42,8 @@ MONO = "'SF Mono','JetBrains Mono',Consolas,Menlo,monospace"
 STYLE = ("<style>.f{opacity:0;animation:f .9s cubic-bezier(.2,.7,.2,1) forwards}"
          "@keyframes f{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}"
          ".p{animation:p 2.4s ease-in-out infinite}@keyframes p{50%{opacity:.25}}"
-         "@media (prefers-reduced-motion:reduce){.f,.p{animation:none;opacity:1}}</style>")
+         ".r{opacity:0;animation:r .8s cubic-bezier(.2,.7,.2,1) forwards}@keyframes r{from{opacity:0;transform:translateY(-14px)}to{opacity:1;transform:none}}"
+         "@media (prefers-reduced-motion:reduce){.f,.p,.r{animation:none;opacity:1}}</style>")
 
 
 def gql(query, variables):
@@ -120,41 +121,64 @@ def label(x, y, text, t, anchor="start", fill=None):
             f'fill="{fill or t["mute"]}" text-anchor="{anchor}">{escape(text)}</text>')
 
 
-def schema(t):
-    """Faint hairline ER sketch balancing the hero: users -> events <- roles."""
-    tables = [("users", ["id", "email", "role_id"], 650, 76), ("roles", ["id", "name"], 770, 150), ("events", ["id", "user_id", "state"], 650, 166)]
-    b = [f'<g class="f" style="animation-delay:.5s" font-family="{MONO}" font-size="10">']
-    for name, cols, x, y in tables:
-        h = 22 + 15 * len(cols)
-        b.append(f'<rect x="{x}" y="{y}" width="92" height="{h}" rx="5" fill="none" stroke="{t["line"]}"/>'
-                 f'<line x1="{x}" x2="{x+92}" y1="{y+20}" y2="{y+20}" stroke="{t["line"]}"/>'
-                 f'<text x="{x+10}" y="{y+14}" fill="{t["mute"]}">{name}</text>')
-        for k, c in enumerate(cols):
-            b.append(f'<text x="{x+10}" y="{y+34+15*k}" fill="{t["faint"]}">{c}</text>')
-    b.append(f'<path d="M696 143 V166" stroke="{t["accent"]}" stroke-opacity=".7" stroke-dasharray="2 3"/>'
-             f'<path d="M742 120 H760 Q770 120 770 130 V150" fill="none" stroke="{t["accent"]}" stroke-opacity=".7" stroke-dasharray="2 3"/></g>')
-    return "".join(b)
+def mix(a, b, f):
+    """Blend hex colors a->b by f in [0,1]."""
+    pa, pb = (int(a[i:i+2], 16) for i in (1, 3, 5)), (int(b[i:i+2], 16) for i in (1, 3, 5))
+    return "#" + "".join(f"{round(x + (y - x) * f):02x}" for x, y in zip(pa, pb))
+
+
+def skyline(weeks, t, ox, oy, c, maxh):
+    """Isometric 3D bars of the contribution calendar, drawn back to front."""
+    def P(u, v, h=0):
+        return f"{ox + (u + v) * c:.1f},{oy + (v - u) * c / 2 - h:.1f}"
+    peak = max((n for w in weeks for _, n in w), default=1) or 1
+    cells = []
+    for wi, w in enumerate(weeks):
+        dow0 = (date.fromisoformat(w[0][0]).weekday() + 1) % 7
+        cells += [(wi, dow0 + di, n) for di, (_, n) in enumerate(w)]
+    last = cells[-1][:2] if cells else None
+    out = []
+    for u, v, n in sorted(cells, key=lambda k: (k[1] - k[0], k[1])):
+        g = .12  # gap
+        u0, u1, v0, v1 = u + g, u + 1 - g, v + g, v + 1 - g
+        lvl = math.log1p(n) / math.log1p(peak)  # log: a few huge days would flatten the rest
+        h = 3 + maxh * lvl if n else 0
+        top = mix(t["cell"], t["accent"], .3 + .7 * lvl) if n else t["cell"]
+        faces = f'<polygon points="{P(u0,v0,h)} {P(u1,v0,h)} {P(u1,v1,h)} {P(u0,v1,h)}" fill="{top}"/>'
+        if h:
+            faces = (f'<polygon points="{P(u0,v0)} {P(u0,v1)} {P(u0,v1,h)} {P(u0,v0,h)}" fill="{mix(top, t["bg"], .45)}"/>'
+                     f'<polygon points="{P(u0,v1)} {P(u1,v1)} {P(u1,v1,h)} {P(u0,v1,h)}" fill="{mix(top, t["bg"], .25)}"/>' + faces)
+        cls = "r p" if (u, v) == last and n else "r"
+        out.append(f'<g class="{cls}" style="animation-delay:{.2 + u * .025:.2f}s">{faces}</g>')
+    return "".join(out)
 
 
 def hero(s, t):
-    W, H = 880, 330
-    b = [f'<g class="f"><circle class="p" cx="44" cy="44" r="3.5" fill="#3fb950"/>',
-         label(56, 48, "AVAILABLE FOR INTERNSHIPS & SDE ROLES", t),
-         label(W - 40, 48, "GANPATIKUMAR.ME ↗", t, "end"), "</g>",
-         f'<g class="f" style="animation-delay:.1s"><text x="40" y="104" font-size="15" font-weight="600" fill="{t["fg"]}">Ganpati Kumar'
-         f'<tspan fill="{t["mute"]}" font-weight="400">  —  Backend Systems Engineer</tspan></text></g>',
-         f'<g class="f" style="animation-delay:.25s" font-family="{SERIF}" font-size="46" fill="{t["fg"]}" letter-spacing="-.6">'
-         f'<text x="38" y="160">Backend systems where the</text>'
-         f'<text x="38" y="212"><tspan font-style="italic" fill="{t["accent"]}">schema</tspan> is the source of truth.</text></g>',
-         schema(t), f'<line x1="40" x2="{W-40}" y1="246" y2="246" stroke="{t["line"]}"/>']
-    stats = [(f"{s['total']:,}", "CONTRIBUTIONS"), (str(s["repos"]), "PUBLIC REPOS"), ("4", "CERTIFICATIONS · RHCSA"), (f"{s['cur']}d", "CURRENT STREAK")]
-    cw = (W - 80) / len(stats)
-    for i, (v, k) in enumerate(stats):
-        x = 40 + i * cw + (24 if i else 0)
+    W, H = 880, 400
+    b = [f'<g class="f"><rect x="40" y="34" width="262" height="26" rx="13" fill="#3fb950" fill-opacity=".1" stroke="#3fb950" stroke-opacity=".35"/>'
+         f'<circle class="p" cx="56" cy="47" r="3.5" fill="#3fb950"/>',
+         label(68, 51, "OPEN TO INTERNSHIPS & SDE ROLES", t, fill="#3fb950"), "</g>",
+         f'<g class="f" style="animation-delay:.1s"><text x="38" y="122" font-size="46" font-weight="700" fill="{t["fg"]}" letter-spacing="-1.4">Ganpati Kumar</text>'
+         f'<text x="40" y="156" font-family="{SERIF}" font-style="italic" font-size="24" fill="{t["accent"]}">Backend Systems Engineer</text></g>',
+         f'<g class="f" style="animation-delay:.25s" font-size="15" fill="{t["mute"]}">'
+         f'<text x="40" y="198">I design PostgreSQL-first backends where every</text>'
+         f'<text x="40" y="220">state change is explicit and auditable.</text></g>',
+         f'<g class="f" style="animation-delay:.35s">{label(40, 262, "NOW", t, fill=t["accent"])}'
+         f'<text x="80" y="262" font-size="13" fill="{t["fg"]}">Building Groww-It · preparing for GATE CSE 2028</text></g>',
+         # 3D skyline, right side
+         skyline(s["weeks"][-53:], t, ox=W - 40 - 60 * 6.4, oy=268, c=6.4, maxh=58),
+         label(W - 40, 262, f"{s['year']:,} CONTRIBUTIONS · 12 MONTHS", t, "end", t["fg"]),
+         label(W - 40, 281, "EXPLORE IN 3D ↗", t, "end", t["accent"]),
+         f'<line x1="40" x2="{W-40}" y1="304" y2="304" stroke="{t["line"]}"/>']
+    cols = [("STACK", "PostgreSQL · FastAPI · Node.js"), ("FOCUS", "System design · DevOps"),
+            ("SHIPPED", "Aaraksha · LEVO · Groww-It"), ("CERTIFIED", "RHCSA · AWS Cloud")]
+    cw = (W - 80) / len(cols)
+    for i, (k, v) in enumerate(cols):
+        x = 40 + i * cw + (20 if i else 0)
         if i:
-            b.append(f'<line x1="{40 + i*cw:.0f}" x2="{40 + i*cw:.0f}" y1="266" y2="302" stroke="{t["line"]}"/>')
-        b.append(f'<g class="f" style="animation-delay:{.4 + i*.08:.2f}s"><text x="{x:.0f}" y="284" font-size="22" font-weight="600" '
-                 f'fill="{t["fg"]}" letter-spacing="-.3">{escape(v)}</text>{label(round(x), 302, k, t)}</g>')
+            b.append(f'<line x1="{40 + i*cw:.0f}" x2="{40 + i*cw:.0f}" y1="326" y2="370" stroke="{t["line"]}"/>')
+        b.append(f'<g class="f" style="animation-delay:{.5 + i*.08:.2f}s">{label(round(x), 340, k, t)}'
+                 f'<text x="{x:.0f}" y="364" font-size="13.5" font-weight="500" fill="{t["fg"]}">{escape(v)}</text></g>')
     return frame(W, H, t, "".join(b))
 
 
@@ -213,6 +237,11 @@ def card(p, i, t):
 
 def write_all(s, out="assets"):
     os.makedirs(out, exist_ok=True)
+    docs = os.path.join(os.path.dirname(out) or ".", "docs")
+    os.makedirs(docs, exist_ok=True)
+    with open(os.path.join(docs, "contrib.json"), "w", encoding="utf-8") as fh:
+        json.dump({"total": s["total"], "year": s["year"], "cur": s["cur"], "longest": s["longest"],
+                   "weeks": s["weeks"][-53:]}, fh, separators=(",", ":"))
     for name, t in THEMES.items():
         files = {"hero": hero(s, t), "activity": activity(s, t)}
         files.update({f"p-{p['slug'].lower()}": card(p, i + 1, t) for i, p in enumerate(s["projects"])})
@@ -233,10 +262,12 @@ if __name__ == "__main__":
                     langs={"TypeScript": (5, "#3178c6"), "Python": (2, "#3572A5")},
                     projects=[dict(slug=p[0], title=p[1], label=p[2], desc=p[3], facts=p[4], lang="TypeScript", color="#3178c6", updated="3d ago") for p in PROJECTS])
         d = tempfile.mkdtemp()
-        write_all(demo, d)
-        for f in os.listdir(d):
+        write_all(demo, os.path.join(d, "assets"))
+        assert json.load(open(os.path.join(d, "docs", "contrib.json")))["total"] == 2073
+        d = os.path.join(d, "assets")
+        for f in [f for f in os.listdir(d) if f.endswith('.svg')]:
             xml.dom.minidom.parse(os.path.join(d, f))  # every card is well-formed XML
-        assert len(os.listdir(d)) == 2 * (2 + len(PROJECTS))
+        assert len([f for f in os.listdir(d) if f.endswith('.svg')]) == 2 * (2 + len(PROJECTS))
         print("ok")
         sys.exit()
     s = collect(sys.argv[1])

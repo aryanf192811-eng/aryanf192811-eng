@@ -1,10 +1,11 @@
-<a href="https://ganpatikumar.me"><picture><source media="(prefers-color-scheme: dark)" srcset="./assets/hero-dark.svg" /><source media="(prefers-color-scheme: light)" srcset="./assets/hero-light.svg" /><img width="100%" src="./assets/hero-dark.svg" alt="Ganpati Kumar, Backend Systems Engineer. Backend systems where the schema is the source of truth. Available for internships and SDE roles." /></picture></a>
+<a href="https://ganpati-3d.vercel.app"><picture><source media="(prefers-color-scheme: dark)" srcset="./assets/hero-dark.svg" /><source media="(prefers-color-scheme: light)" srcset="./assets/hero-light.svg" /><img width="100%" src="./assets/hero-dark.svg" alt="Ganpati Kumar, Backend Systems Engineer. Designs PostgreSQL-first backends. Open to internships and SDE roles. 3D skyline of the last 12 months of contributions." /></picture></a>
 
 <p align="center">
   <a href="https://ganpatikumar.me">Portfolio</a> &nbsp;·&nbsp;
   <a href="https://www.linkedin.com/in/ganpati-kumar-sde/">LinkedIn</a> &nbsp;·&nbsp;
   <a href="mailto:aryanf192811@gmail.com">Email</a> &nbsp;·&nbsp;
-  <a href="https://groww-it.com">Groww-It</a>
+  <a href="https://groww-it.com">Groww-It</a> &nbsp;·&nbsp;
+  <a href="https://ganpati-3d.vercel.app">My year in 3D</a>
 </p>
 
 <br/>
