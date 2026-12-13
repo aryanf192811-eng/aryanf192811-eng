@@ -1,4 +1,4 @@
-"""Render every profile card (hero, activity, projects) in dark + light from live GitHub data.
+"""Render every profile card (hero, activity, projects) in the noir theme from live GitHub data.
 Stdlib only. Run daily by .github/workflows/stats.yml.
 
 Usage: GITHUB_TOKEN=... python scripts/stats.py <login>
@@ -32,18 +32,22 @@ PROJECTS = [
      "Three.js · CT meshes"),
 ]
 
-THEMES = {
-    "dark":  dict(bg="#0b0b0c", fg="#f2f2f3", mute="#8b8d94", faint="#5c5f66", line="#232428", cell="#161719", accent="#8b9cff"),
-    "light": dict(bg="#ffffff", fg="#111113", mute="#5d6068", faint="#9a9ca3", line="#e6e6e9", cell="#f0f0f2", accent="#4f5bd5"),
-}
+T = dict(bg="#07080a", fg="#ece9e1", mute="#8c8a84", faint="#54534f", line="#1d1f24",
+         cell="#101216", steel="#1a1e25", accent="#f5c518")  # noir: night steel + signal yellow
 SANS = "Inter,-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif"
-SERIF = "'Iowan Old Style','Palatino Linotype',Palatino,Georgia,serif"
 MONO = "'SF Mono','JetBrains Mono',Consolas,Menlo,monospace"
 STYLE = ("<style>.f{opacity:0;animation:f .9s cubic-bezier(.2,.7,.2,1) forwards}"
          "@keyframes f{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}"
          ".p{animation:p 2.4s ease-in-out infinite}@keyframes p{50%{opacity:.25}}"
+         ".k{animation:k 5s steps(1) infinite}@keyframes k{0%,100%{opacity:1}43%{opacity:.15}47%{opacity:1}71%{opacity:.3}}"
          ".r{opacity:0;animation:r .8s cubic-bezier(.2,.7,.2,1) forwards}@keyframes r{from{opacity:0;transform:translateY(-14px)}to{opacity:1;transform:none}}"
-         "@media (prefers-reduced-motion:reduce){.f,.p,.r{animation:none;opacity:1}}</style>")
+         ".beam{transform-box:view-box;animation:beam 9s ease-in-out infinite alternate}@keyframes beam{from{transform:rotate(-7deg)}to{transform:rotate(9deg)}}"
+         "@media (prefers-reduced-motion:reduce){.f,.p,.r,.k,.beam{animation:none;opacity:1}}</style>")
+DEFS = ('<defs><filter id="grain"><feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2" stitchTiles="stitch"/>'
+        '<feColorMatrix values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 .05 0"/></filter>'
+        '<linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0d1016"/><stop offset="1" stop-color="#050506"/></linearGradient>'
+        '<linearGradient id="beamg" x1="1" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#f5c518" stop-opacity=".32"/><stop offset="1" stop-color="#f5c518" stop-opacity="0"/></linearGradient>'
+        '<radialGradient id="halo"><stop offset="0" stop-color="#f5c518" stop-opacity=".16"/><stop offset="1" stop-color="#f5c518" stop-opacity="0"/></radialGradient></defs>')
 
 
 def gql(query, variables):
@@ -78,7 +82,7 @@ def ago(iso, today):
 
 def collect(login):
     cal = "contributionCalendar{totalContributions weeks{contributionDays{date contributionCount}}}"
-    repos = " ".join(f'r{i}:repository(owner:$u,name:"{p[0]}"){{pushedAt primaryLanguage{{name color}}}}' for i, p in enumerate(PROJECTS))
+    repos = " ".join(f'r{i}:repository(owner:$u,name:"{p[0]}"){{pushedAt primaryLanguage{{name color}} defaultBranchRef{{target{{... on Commit{{history{{totalCount}}}}}}}}}}' for i, p in enumerate(PROJECTS))
     d = gql(f"""query($u:String!){{{repos} user(login:$u){{contributionsCollection{{contributionYears {cal}}}
       repositories(first:100,ownerAffiliations:OWNER,isFork:false,privacy:PUBLIC){{totalCount nodes{{languages(first:10,orderBy:{{field:SIZE,direction:DESC}}){{edges{{size node{{name color}}}}}}}}}}}}}}""", {"u": login})
     u = d["user"]
@@ -106,19 +110,22 @@ def collect(login):
         lang = r.get("primaryLanguage") or {"name": "", "color": "#888"}
         projects.append(dict(slug=p[0], title=p[1], label=p[2], desc=p[3], facts=p[4],
                              lang=lang["name"], color=lang["color"] or "#888",
-                             updated=ago(r["pushedAt"], today) if r.get("pushedAt") else ""))
+                             updated=ago(r["pushedAt"], today) if r.get("pushedAt") else "",
+                             commits=((r.get("defaultBranchRef") or {}).get("target") or {}).get("history", {}).get("totalCount", 0)))
     return dict(total=total, year=year["totalContributions"], cur=cur, longest=longest,
                 repos=u["repositories"]["totalCount"], weeks=weeks, langs=langs, projects=projects, today=today)
 
 
-def frame(w, h, t, body):
-    return (f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" viewBox="0 0 {w} {h}" font-family="{SANS}">{STYLE}'
-            f'<rect x=".5" y=".5" width="{w-1}" height="{h-1}" rx="14" fill="{t["bg"]}" stroke="{t["line"]}"/>{body}</svg>')
+def frame(w, h, body, rx=14):
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" viewBox="0 0 {w} {h}" font-family="{SANS}">{STYLE}{DEFS}'
+            f'<clipPath id="clip"><rect width="{w}" height="{h}" rx="{rx}"/></clipPath><g clip-path="url(#clip)">'
+            f'<rect width="{w}" height="{h}" fill="url(#sky)"/>{body}<rect width="{w}" height="{h}" filter="url(#grain)"/></g>'
+            f'<rect x=".5" y=".5" width="{w-1}" height="{h-1}" rx="{rx}" fill="none" stroke="{T["line"]}"/></svg>')
 
 
-def label(x, y, text, t, anchor="start", fill=None):
-    return (f'<text x="{x}" y="{y}" font-family="{MONO}" font-size="10.5" letter-spacing="1.4" '
-            f'fill="{fill or t["mute"]}" text-anchor="{anchor}">{escape(text)}</text>')
+def label(x, y, text, anchor="start", fill=None, size=10.5):
+    return (f'<text x="{x}" y="{y}" font-family="{MONO}" font-size="{size}" letter-spacing="1.6" '
+            f'fill="{fill or T["mute"]}" text-anchor="{anchor}">{escape(text)}</text>')
 
 
 def mix(a, b, f):
@@ -127,10 +134,18 @@ def mix(a, b, f):
     return "#" + "".join(f"{round(x + (y - x) * f):02x}" for x, y in zip(pa, pb))
 
 
-def skyline(weeks, t, ox, oy, c, maxh):
-    """Isometric 3D bars of the contribution calendar, drawn back to front."""
-    def P(u, v, h=0):
-        return f"{ox + (u + v) * c:.1f},{oy + (v - u) * c / 2 - h:.1f}"
+def iso(ox, oy, c):
+    """Isometric projector: u runs up-right, v runs down-right, z is height in px."""
+    return lambda u, v, z=0: f"{ox + (u + v) * c:.1f},{oy + (v - u) * c / 2 - z:.1f}"
+
+
+def quad(P, a, b, cc, d, fill, extra=""):
+    return f'<polygon points="{P(*a)} {P(*b)} {P(*cc)} {P(*d)}" fill="{fill}"{extra}/>'
+
+
+def skyline(weeks, ox, oy, c, maxh):
+    """The contribution calendar as a night city: one tower per day, rooftops lit by activity."""
+    P = iso(ox, oy, c)
     peak = max((n for w in weeks for _, n in w), default=1) or 1
     cells = []
     for wi, w in enumerate(weeks):
@@ -139,53 +154,85 @@ def skyline(weeks, t, ox, oy, c, maxh):
     last = cells[-1][:2] if cells else None
     out = []
     for u, v, n in sorted(cells, key=lambda k: (k[1] - k[0], k[1])):
-        g = .12  # gap
+        g = .12
         u0, u1, v0, v1 = u + g, u + 1 - g, v + g, v + 1 - g
         lvl = math.log1p(n) / math.log1p(peak)  # log: a few huge days would flatten the rest
         h = 3 + maxh * lvl if n else 0
-        top = mix(t["cell"], t["accent"], .3 + .7 * lvl) if n else t["cell"]
-        faces = f'<polygon points="{P(u0,v0,h)} {P(u1,v0,h)} {P(u1,v1,h)} {P(u0,v1,h)}" fill="{top}"/>'
+        roof = mix(T["steel"], T["accent"], .2 + .8 * lvl) if n else T["cell"]
+        f = quad(P, (u0, v0, h), (u1, v0, h), (u1, v1, h), (u0, v1, h), roof)
         if h:
-            faces = (f'<polygon points="{P(u0,v0)} {P(u0,v1)} {P(u0,v1,h)} {P(u0,v0,h)}" fill="{mix(top, t["bg"], .45)}"/>'
-                     f'<polygon points="{P(u0,v1)} {P(u1,v1)} {P(u1,v1,h)} {P(u0,v1,h)}" fill="{mix(top, t["bg"], .25)}"/>' + faces)
+            f = (quad(P, (u0, v0), (u0, v1), (u0, v1, h), (u0, v0, h), mix(T["steel"], "#000000", .35)) +
+                 quad(P, (u0, v1), (u1, v1), (u1, v1, h), (u0, v1, h), mix(T["steel"], T["accent"], .12 * lvl)) + f)
         cls = "r p" if (u, v) == last and n else "r"
-        out.append(f'<g class="{cls}" style="animation-delay:{.2 + u * .025:.2f}s">{faces}</g>')
+        out.append(f'<g class="{cls}" style="animation-delay:{.2 + u * .025:.2f}s">{f}</g>')
     return "".join(out)
 
 
-def hero(s, t):
-    W, H = 880, 400
-    b = [f'<g class="f"><rect x="40" y="34" width="262" height="26" rx="13" fill="#3fb950" fill-opacity=".1" stroke="#3fb950" stroke-opacity=".35"/>'
-         f'<circle class="p" cx="56" cy="47" r="3.5" fill="#3fb950"/>',
-         label(68, 51, "OPEN TO INTERNSHIPS & SDE ROLES", t, fill="#3fb950"), "</g>",
-         f'<g class="f" style="animation-delay:.1s"><text x="38" y="122" font-size="46" font-weight="700" fill="{t["fg"]}" letter-spacing="-1.4">Ganpati Kumar</text>'
-         f'<text x="40" y="156" font-family="{SERIF}" font-style="italic" font-size="24" fill="{t["accent"]}">Backend Systems Engineer</text></g>',
-         f'<g class="f" style="animation-delay:.25s" font-size="15" fill="{t["mute"]}">'
-         f'<text x="40" y="198">I design PostgreSQL-first backends where every</text>'
-         f'<text x="40" y="220">state change is explicit and auditable.</text></g>',
-         f'<g class="f" style="animation-delay:.35s">{label(40, 262, "NOW", t, fill=t["accent"])}'
-         f'<text x="80" y="262" font-size="13" fill="{t["fg"]}">Building Groww-It · preparing for GATE CSE 2028</text></g>',
-         # 3D skyline, right side
-         skyline(s["weeks"][-53:], t, ox=W - 40 - 60 * 6.4, oy=268, c=6.4, maxh=58),
-         label(W - 40, 262, f"{s['year']:,} CONTRIBUTIONS · 12 MONTHS", t, "end", t["fg"]),
-         label(W - 40, 281, "EXPLORE IN 3D ↗", t, "end", t["accent"]),
-         f'<line x1="40" x2="{W-40}" y1="304" y2="304" stroke="{t["line"]}"/>']
-    cols = [("STACK", "PostgreSQL · FastAPI · Node.js"), ("FOCUS", "System design · DevOps"),
-            ("SHIPPED", "Aaraksha · LEVO · Groww-It"), ("CERTIFIED", "RHCSA · AWS Cloud")]
+def tower(x, y, floors, seed, c=11):
+    """Isometric 3D office tower; floors from real commit count, windows lit pseudo-randomly per repo."""
+    P = iso(x, y, c)
+    a, fh = 2.0, 9
+    H = floors * fh
+    rnd = (seed * 2654435761) & 0xffffffff
+    out = [f'<ellipse cx="{x + a*c:.0f}" cy="{y + a*c/2 + 4:.0f}" rx="{a*c*1.6:.0f}" ry="{a*c*.5:.0f}" fill="url(#halo)"/>',
+           quad(P, (0, 0), (0, a), (0, a, H), (0, 0, H), "#0c0e12"),
+           quad(P, (0, a), (a, a), (a, a, H), (0, a, H), "#151920"),
+           quad(P, (0, 0, H), (a, 0, H), (a, a, H), (0, a, H), "#222731"),
+           # antenna + beacon
+           f'<line x1="{x + a*c:.0f}" y1="{y - H:.0f}" x2="{x + a*c:.0f}" y2="{y - H - 22:.0f}" stroke="#2a2f38" stroke-width="1.5"/>',
+           f'<circle class="p" cx="{x + a*c:.0f}" cy="{y - H - 23:.0f}" r="2" fill="#ff4d4d"/>']
+    for fl in range(floors):
+        z1, z2 = fl * fh + 2.5, (fl + 1) * fh - 1.5
+        for k in range(4):
+            s1, s2 = k * a / 4 + .08, (k + 1) * a / 4 - .08
+            for face in (0, 1):
+                rnd = (rnd * 1103515245 + 12345) & 0x7fffffff
+                lit = rnd % 100 < 38
+                fill = T["accent"] if lit else "#0a0b0e"
+                op = f' fill-opacity="{.55 + (rnd % 45) / 100:.2f}"' if lit else ""
+                cls = ' class="k"' if lit and rnd % 11 == 0 else ""
+                pts = ((0, s1, z1), (0, s2, z1), (0, s2, z2), (0, s1, z2)) if face == 0 else ((s1, a, z1), (s2, a, z1), (s2, a, z2), (s1, a, z2))
+                out.append(quad(P, *pts, fill, op + cls))
+    return "".join(out)
+
+
+def hero(s):
+    W, H = 880, 420
+    bx, by = 690, 204  # searchlight origin: on the city floor, behind the towers
+    stars = "".join(f'<circle cx="{(i * 173) % W}" cy="{(i * 97) % 150 + 6}" r="{.6 + (i % 3) * .3:.1f}" fill="#fff" fill-opacity="{.12 + (i % 4) * .06:.2f}"/>' for i in range(34))
+    b = [stars, f'<g class="beam" style="transform-origin:{bx}px {by}px"><polygon points="{bx-4},{by} {bx+4},{by} 470,-60 330,-60" fill="url(#beamg)"/>'
+         f'<ellipse cx="400" cy="-30" rx="120" ry="40" fill="url(#halo)"/></g>',
+         skyline(s["weeks"][-53:], ox=W - 40 - 60 * 6.6, oy=300, c=6.6, maxh=70),
+         f'<g class="f"><rect x="40" y="36" width="352" height="26" rx="4" fill="{T["accent"]}" fill-opacity=".08" stroke="{T["accent"]}" stroke-opacity=".4"/>'
+         f'<circle class="p" cx="56" cy="49" r="3.5" fill="{T["accent"]}"/>',
+         label(68, 53, "SIGNAL ON · OPEN TO INTERNSHIPS & SDE ROLES", fill=T["accent"]), "</g>",
+         f'<g class="f" style="animation-delay:.1s"><text x="38" y="130" font-size="52" font-weight="900" fill="{T["fg"]}" letter-spacing="1">GANPATI</text>'
+         f'<text x="38" y="182" font-size="52" font-weight="900" fill="{T["fg"]}" letter-spacing="1">KUMAR</text>'
+         f'<rect x="40" y="198" width="44" height="3" fill="{T["accent"]}"/>'
+         + label(96, 203, "BACKEND SYSTEMS ENGINEER", fill=T["accent"], size=11.5) + "</g>",
+         f'<g class="f" style="animation-delay:.25s" font-size="15" fill="{T["mute"]}">'
+         f'<text x="40" y="240">PostgreSQL-first backends.</text>'
+         f'<text x="40" y="262">Every state change explicit. Every transition</text>'
+         f'<text x="40" y="284">on the record.</text></g>',
+         label(W - 40, 54, f"{s['year']:,} CONTRIBUTIONS · 12 MONTHS", "end", T["fg"]),
+         label(W - 40, 73, "EXPLORE THE CITY IN 3D ↗", "end", T["accent"]),
+         f'<line x1="40" x2="{W-40}" y1="330" y2="330" stroke="{T["line"]}"/>']
+    cols = [("STACK", "PostgreSQL · FastAPI · Node.js"), ("NOW", "Building Groww-It"),
+            ("NEXT", "GATE CSE 2028"), ("CERTIFIED", "RHCSA · AWS Cloud")]
     cw = (W - 80) / len(cols)
     for i, (k, v) in enumerate(cols):
         x = 40 + i * cw + (20 if i else 0)
         if i:
-            b.append(f'<line x1="{40 + i*cw:.0f}" x2="{40 + i*cw:.0f}" y1="326" y2="370" stroke="{t["line"]}"/>')
-        b.append(f'<g class="f" style="animation-delay:{.5 + i*.08:.2f}s">{label(round(x), 340, k, t)}'
-                 f'<text x="{x:.0f}" y="364" font-size="13.5" font-weight="500" fill="{t["fg"]}">{escape(v)}</text></g>')
-    return frame(W, H, t, "".join(b))
+            b.append(f'<line x1="{40 + i*cw:.0f}" x2="{40 + i*cw:.0f}" y1="350" y2="394" stroke="{T["line"]}"/>')
+        b.append(f'<g class="f" style="animation-delay:{.5 + i*.08:.2f}s">{label(round(x), 364, k)}'
+                 f'<text x="{x:.0f}" y="388" font-size="14" font-weight="600" fill="{T["fg"]}">{escape(v)}</text></g>')
+    return frame(W, H, "".join(b))
 
 
-def activity(s, t):
+def activity(s):
     W, H = 880, 262
-    b = [label(40, 44, "CONTRIBUTIONS — LAST 12 MONTHS", t),
-         label(W - 40, 44, f"{s['year']:,} THIS YEAR · {s['cur']}-DAY STREAK · BEST {s['longest']}", t, "end", t["fg"])]
+    b = [label(40, 44, "NIGHT WATCH · LAST 12 MONTHS"),
+         label(W - 40, 44, f"{s['year']:,} THIS YEAR · {s['cur']}-DAY STREAK · BEST {s['longest']}", "end", T["fg"])]
     counts = sorted(c for w in s["weeks"] for _, c in w if c)
     q = [counts[int(len(counts) * f)] for f in (.25, .5, .75)] if counts else [1, 2, 3]
     weeks = s["weeks"][-53:]
@@ -196,11 +243,10 @@ def activity(s, t):
         for di, (_, c) in enumerate(w):
             x, y = 40 + wi * step, 66 + (dow0 + di) * step
             if not c:
-                b.append(f'<rect x="{x:.1f}" y="{y:.1f}" width="{cell:.1f}" height="{cell:.1f}" rx="2.5" fill="{t["cell"]}"/>')
+                b.append(f'<rect x="{x:.1f}" y="{y:.1f}" width="{cell:.1f}" height="{cell:.1f}" rx="1.5" fill="{T["cell"]}"/>')
             else:
                 op = .3 if c <= q[0] else .5 if c <= q[1] else .75 if c <= q[2] else 1
-                b.append(f'<rect class="f" style="animation-delay:{wi*.012:.2f}s" x="{x:.1f}" y="{y:.1f}" width="{cell:.1f}" height="{cell:.1f}" rx="2.5" fill="{t["accent"]}" fill-opacity="{op}"/>')
-    # stacked language bar
+                b.append(f'<rect class="f" style="animation-delay:{wi*.012:.2f}s" x="{x:.1f}" y="{y:.1f}" width="{cell:.1f}" height="{cell:.1f}" rx="1.5" fill="{T["accent"]}" fill-opacity="{op}"/>')
     top = sorted(s["langs"].items(), key=lambda kv: -kv[1][0])[:6]
     tot = sum(v[0] for _, v in top) or 1
     y, x = 66 + 7 * step + 26, 40.0
@@ -212,27 +258,31 @@ def activity(s, t):
     b.append("</g>")
     lx = 40
     for name, (size, color) in top:
-        b.append(f'<circle cx="{lx+4}" cy="{y+26:.0f}" r="3.5" fill="{color}"/><text x="{lx+13}" y="{y+30:.0f}" font-size="12" fill="{t["fg"]}">{escape(name)}'
-                 f'<tspan fill="{t["mute"]}"> {size/tot:.0%}</tspan></text>')
+        b.append(f'<circle cx="{lx+4}" cy="{y+26:.0f}" r="3.5" fill="{color}"/><text x="{lx+13}" y="{y+30:.0f}" font-size="12" fill="{T["fg"]}">{escape(name)}'
+                 f'<tspan fill="{T["mute"]}"> {size/tot:.0%}</tspan></text>')
         lx += 22 + 7.2 * len(name) + 30
-    b.append(label(W - 40, H - 18, f"UPDATED {s['today']:%d %b %Y}".upper(), t, "end", t["faint"]))
-    return frame(W, H, t, "".join(b))
+    b.append(label(W - 40, H - 18, f"UPDATED {s['today']:%d %b %Y}".upper(), "end", T["faint"]))
+    return frame(W, H, "".join(b))
 
 
-def card(p, i, t):
-    W, H = 430, 214
-    b = [label(28, 40, f"{i:02d}", t, fill=t["accent"]), label(W - 28, 40, p["label"], t, "end"),
-         f'<text x="28" y="80" font-size="22" font-weight="600" fill="{t["fg"]}" letter-spacing="-.3">{escape(p["title"])}'
-         f'<tspan fill="{t["faint"]}" font-weight="400"> ↗</tspan></text>']
-    for j, ln in enumerate(textwrap.wrap(p["desc"], 52)[:3]):
-        b.append(f'<text x="28" y="{108 + j*20}" font-size="13.5" fill="{t["mute"]}">{escape(ln)}</text>')
-    b.append(f'<line x1="28" x2="{W-28}" y1="172" y2="172" stroke="{t["line"]}"/>')
+def card(p, i):
+    W, H = 430, 250
+    floors = max(4, min(15, round(2.2 * math.log2(1 + p["commits"]))))
+    tag = f"CASE {i:02d}" + (f" · {p['updated'].upper()}" if p["updated"] else "")
+    b = [label(26, 38, tag, fill=T["accent"]),
+         f'<text x="26" y="78" font-size="24" font-weight="900" fill="{T["fg"]}" letter-spacing=".6">{escape(p["title"].upper())}</text>',
+         label(26, 100, p["label"])]
+    for j, ln in enumerate(textwrap.wrap(p["desc"], 40)[:3]):
+        b.append(f'<text x="26" y="{130 + j*19}" font-size="13" fill="{T["mute"]}">{escape(ln)}</text>')
+    b.append(f'<line x1="26" x2="{W-26}" y1="200" y2="200" stroke="{T["line"]}"/>')
     foot = (p["lang"] + " · " if p["lang"] else "") + p["facts"]
-    b.append(f'<circle cx="32" cy="191" r="3.5" fill="{p["color"]}"/>')
-    b.append(f'<text x="42" y="195" font-family="{MONO}" font-size="11" fill="{t["mute"]}">{escape(foot)}</text>')
-    if p["updated"]:
-        b.append(label(W - 28, 195, p["updated"].upper(), t, "end", t["faint"]))
-    return frame(W, H, t, f'<g class="f" style="animation-delay:{i*.06:.2f}s">{"".join(b)}</g>')
+    b.append(f'<circle cx="30" cy="221" r="3.5" fill="{p["color"]}"/>')
+    b.append(f'<text x="40" y="225" font-family="{MONO}" font-size="11" fill="{T["mute"]}">{escape(foot)}</text>')
+    if p["commits"]:
+        b.append(label(W - 26, 225, f"{p['commits']:,} COMMIT" + ("S" if p["commits"] != 1 else ""), "end", T["fg"]))
+    seed = sum(map(ord, p["slug"]))
+    b.append(f'<g class="f" style="animation-delay:{.2 + i*.06:.2f}s">{tower(W - 92, 186, floors, seed)}</g>')
+    return frame(W, H, f'<g class="f" style="animation-delay:{i*.06:.2f}s">{"".join(b)}</g>')
 
 
 def write_all(s, out="assets"):
@@ -242,12 +292,11 @@ def write_all(s, out="assets"):
     with open(os.path.join(docs, "contrib.json"), "w", encoding="utf-8") as fh:
         json.dump({"total": s["total"], "year": s["year"], "cur": s["cur"], "longest": s["longest"],
                    "weeks": s["weeks"][-53:]}, fh, separators=(",", ":"))
-    for name, t in THEMES.items():
-        files = {"hero": hero(s, t), "activity": activity(s, t)}
-        files.update({f"p-{p['slug'].lower()}": card(p, i + 1, t) for i, p in enumerate(s["projects"])})
-        for f, svg in files.items():
-            with open(f"{out}/{f}-{name}.svg", "w", encoding="utf-8") as fh:
-                fh.write(svg)
+    files = {"hero": hero(s), "activity": activity(s)}
+    files.update({f"p-{p['slug'].lower()}": card(p, i + 1) for i, p in enumerate(s["projects"])})
+    for f, svg in files.items():
+        with open(f"{out}/{f}.svg", "w", encoding="utf-8") as fh:
+            fh.write(svg)
 
 
 if __name__ == "__main__":
@@ -257,19 +306,21 @@ if __name__ == "__main__":
         assert streaks([("a", 1), ("b", 0), ("c", 0)]) == (0, 1)
         assert streaks([("a", 1), ("b", 0), ("c", 3), ("d", 4)]) == (2, 2)
         assert ago("2026-12-10T00:00:00Z", date(2026, 12, 13)) == "3d ago"
+        assert mix("#000000", "#ffffff", .5) == "#808080"
         demo = dict(total=2073, year=2072, cur=9, longest=24, repos=38, today=date(2026, 12, 13),
                     weeks=[[(f"2026-01-{(d % 28) + 1:02d}", (w * d) % 6) for d in range(7)] for w in range(53)],
                     langs={"TypeScript": (5, "#3178c6"), "Python": (2, "#3572A5")},
-                    projects=[dict(slug=p[0], title=p[1], label=p[2], desc=p[3], facts=p[4], lang="TypeScript", color="#3178c6", updated="3d ago") for p in PROJECTS])
+                    projects=[dict(slug=p[0], title=p[1], label=p[2], desc=p[3], facts=p[4], lang="TypeScript",
+                                   color="#3178c6", updated="3d ago", commits=120) for p in PROJECTS])
         d = tempfile.mkdtemp()
         write_all(demo, os.path.join(d, "assets"))
         assert json.load(open(os.path.join(d, "docs", "contrib.json")))["total"] == 2073
         d = os.path.join(d, "assets")
-        for f in [f for f in os.listdir(d) if f.endswith('.svg')]:
+        for f in os.listdir(d):
             xml.dom.minidom.parse(os.path.join(d, f))  # every card is well-formed XML
-        assert len([f for f in os.listdir(d) if f.endswith('.svg')]) == 2 * (2 + len(PROJECTS))
+        assert len(os.listdir(d)) == 2 + len(PROJECTS)
         print("ok")
         sys.exit()
     s = collect(sys.argv[1])
     write_all(s)
-    print(s["total"], s["year"], s["cur"], s["longest"], [p["updated"] for p in s["projects"]])
+    print(s["total"], s["year"], s["cur"], s["longest"], [(p["slug"], p["commits"]) for p in s["projects"]])

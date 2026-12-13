@@ -6,14 +6,14 @@
 <title>Ganpati Kumar · A year of commits in 3D</title>
 <meta name="description" content="Ganpati Kumar's last 12 months of GitHub contributions as an interactive 3D skyline.">
 <style>
-  :root { --bg:#0b0b0c; --fg:#f2f2f3; --mute:#8b8d94; --line:#232428; --accent:#8b9cff; }
+  :root { --bg:#07080a; --fg:#ece9e1; --mute:#8c8a84; --line:#1d1f24; --accent:#f5c518; }
   * { box-sizing:border-box; margin:0; }
   html, body { height:100%; background:var(--bg); color:var(--fg); font:15px/1.5 Inter,-apple-system,"Segoe UI",Helvetica,Arial,sans-serif; overflow:hidden; }
   canvas { display:block; outline:none; }
   .mono { font-family:"SF Mono","JetBrains Mono",Consolas,Menlo,monospace; font-size:11px; letter-spacing:.12em; text-transform:uppercase; color:var(--mute); }
   header { position:fixed; top:32px; left:40px; pointer-events:none; }
-  header h1 { font-size:40px; letter-spacing:-.03em; line-height:1.1; margin:10px 0 4px; }
-  header em { font-family:"Iowan Old Style","Palatino Linotype",Georgia,serif; color:var(--accent); font-size:20px; }
+  header h1 { font-size:44px; font-weight:900; letter-spacing:.02em; text-transform:uppercase; line-height:1.1; margin:10px 0 4px; }
+  header em { font-style:normal; font-family:"SF Mono",Consolas,Menlo,monospace; letter-spacing:.16em; text-transform:uppercase; color:var(--accent); font-size:12px; }
   .stats { position:fixed; left:40px; bottom:36px; display:flex; gap:40px; }
   .stats b { display:block; font-size:24px; font-weight:600; letter-spacing:-.02em; }
   nav { position:fixed; top:36px; right:40px; display:flex; gap:20px; }
@@ -27,7 +27,7 @@
 </head>
 <body>
 <header>
-  <div class="mono">Contributions · last 12 months</div>
+  <div class="mono">The city · 12 months of commits</div>
   <h1>Ganpati Kumar</h1>
   <em>Backend Systems Engineer</em>
 </header>
@@ -67,8 +67,8 @@ data.weeks.forEach((w, wi) => {
 const peak = Math.max(1, ...cells.map(c => c.n));
 
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x0b0b0c);
-scene.fog = new THREE.Fog(0x0b0b0c, 70, 140);
+scene.background = new THREE.Color(0x07080a);
+scene.fog = new THREE.Fog(0x07080a, 60, 130);
 const camera = new THREE.PerspectiveCamera(40, innerWidth / innerHeight, 0.1, 400);
 camera.position.set(30, 38, 52);
 const renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -76,8 +76,8 @@ renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.setSize(innerWidth, innerHeight);
 document.body.prepend(renderer.domElement);
 
-scene.add(new THREE.HemisphereLight(0xc9d0ff, 0x0b0b0c, 1.1));
-const sun = new THREE.DirectionalLight(0xffffff, 1.6);
+scene.add(new THREE.HemisphereLight(0x6b7488, 0x07080a, 0.9));
+const sun = new THREE.DirectionalLight(0xbfc6d6, 1.1);
 sun.position.set(-20, 40, 30);
 scene.add(sun);
 
@@ -85,7 +85,7 @@ scene.add(sun);
 const geo = new THREE.BoxGeometry(0.82, 1, 0.82).translate(0, 0.5, 0);
 const mat = new THREE.MeshStandardMaterial({ roughness: 0.45, metalness: 0.1 });
 const bars = new THREE.InstancedMesh(geo, mat, cells.length);
-const low = new THREE.Color(0x1d1f3a), high = new THREE.Color(0x8b9cff), empty = new THREE.Color(0x17181b);
+const low = new THREE.Color(0x232831), high = new THREE.Color(0xf5c518), empty = new THREE.Color(0x101216);
 const m = new THREE.Matrix4(), col = new THREE.Color();
 const heights = cells.map(c => c.n ? 0.4 + 9 * Math.log1p(c.n) / Math.log1p(peak) : 0.12);
 const ox = -data.weeks.length / 2, oz = -3.5;
@@ -95,6 +95,15 @@ cells.forEach((c, i) => {
   bars.setColorAt(i, c.n ? col.copy(low).lerp(high, Math.log1p(c.n) / Math.log1p(peak)) : empty);
 });
 scene.add(bars);
+
+// Searchlight: an additive cone sweeping the sky above the city.
+const beam = new THREE.Mesh(new THREE.ConeGeometry(4, 70, 32, 1, true).translate(0, -35, 0),
+  new THREE.MeshBasicMaterial({ color: 0xf5c518, transparent: true, opacity: 0.07, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+const pivot = new THREE.Group();
+pivot.position.set(8, 0, 0);
+beam.rotation.x = Math.PI;
+pivot.add(beam);
+scene.add(pivot);
 
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true;
@@ -134,7 +143,12 @@ addEventListener("resize", () => {
   camera.updateProjectionMatrix();
   renderer.setSize(innerWidth, innerHeight);
 });
-renderer.setAnimationLoop(() => { controls.update(); renderer.render(scene, camera); });
+const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+renderer.setAnimationLoop(t => {
+  if (!still) pivot.rotation.set(Math.sin(t / 2400) * 0.35, 0, -0.35 + Math.sin(t / 3100) * 0.25);
+  controls.update();
+  renderer.render(scene, camera);
+});
 </script>
 </body>
 </html>
